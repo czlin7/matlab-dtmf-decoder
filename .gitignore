@@ -1,0 +1,11 @@
+# MATLAB generated files
+*.asv
+*.autosave
+
+# MATLAB preferences / project metadata
+slprj/
+codegen/
+
+# OS files
+.DS_Store
+Thumbs.db
