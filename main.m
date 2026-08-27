@@ -1,4 +1,4 @@
-%% DTMF Signal Generation
+%% MATLAB DTMF Decoder
 clear;
 clc;
 close all;
@@ -6,95 +6,77 @@ close all;
 reset(groot);
 set(groot, 'defaultFigureVisible', 'on');
 
-%% Sampling Parameters
+addpath("src");
+
+%% Configuration
+
 Fs = 8000;
+
+inputMode = "microphone";
+
+%% Generated Signal Configuration
+
+selectedKeys = ...
+    ["1", "5", "9", "D"];
 
 toneDurationSeconds = 0.5;
 pauseDurationSeconds = 0.1;
 
-numToneSamples = round(toneDurationSeconds * Fs);
-numPauseSamples = round(pauseDurationSeconds * Fs);
+%% Microphone Configuration
 
-toneTime = (0:numToneSamples-1) / Fs;
+recordingDurationSeconds =5;
 
-%% DTMF Frequency
-% Standardization: ITU-T Recommendation Q.23
-lowFrequenciesHz = [697, 770, 852, 941];
-highFrequenciesHz = [1209, 1336, 1477, 1633];
+computerAudioInputID = 3; % Audio Input ID depend on device
 
-%% DTMF Keypad Matrix
-keypad = [
-    "1" "2" "3" "A";
-    "4" "5" "6" "B";
-    "7" "8" "9" "C";
-    "*" "0" "#" "D"
-];
+%% Segmentation Configuration
 
-%% Select Key Sequence
-selectedKeys = ["1", "5", "9", "D"];
+energyWindowSeconds = 0.02;
+energyThreshold = 0.05;
 
-numKeys = length(selectedKeys);
+maximumGapSeconds = 0.03;
+minimumToneDurationSeconds = 0.05;
 
-%% Prepare Multi-Key Signal
+%% Acquire DTMF Signal
 
-numSignalSamples = ...
-    numKeys * numToneSamples + ...
-    (numKeys - 1) * numPauseSamples;
+if inputMode == "generated"
 
-dtmfSignal = zeros(1, numSignalSamples);
+    [dtmfSignal, signalTime] = ...
+        generateDtmfSequence( ...
+            selectedKeys, ...
+            Fs, ...
+            toneDurationSeconds, ...
+            pauseDurationSeconds ...
+        );
 
-writeIndex = 1;
+elseif inputMode == "microphone"
 
-%% Generate Multi-Key Signal
+    dtmfSignal = ...
+        recordDtmfAudio( ...
+            Fs, ...
+            recordingDurationSeconds, ...
+            computerAudioInputID ...
+        );
 
-for keyIndex = 1:numKeys
+    signalTime = ...
+        (0:length(dtmfSignal)-1) / Fs;
 
-    currentKey = selectedKeys(keyIndex);
+else
 
-    [row, column] = find(keypad == currentKey);
-
-    lowFrequencyHz = lowFrequenciesHz(row);
-    highFrequencyHz = highFrequenciesHz(column);
-
-    lowTone = ...
-        sin(2*pi*lowFrequencyHz*toneTime);
-
-    highTone = ...
-        sin(2*pi*highFrequencyHz*toneTime);
-
-    toneSignal = lowTone + highTone;
-
-    % Normalise the signal to the range [-1, 1].
-    toneSignal = ...
-        toneSignal / max(abs(toneSignal));
-
-    startSample = writeIndex;
-
-    endSample = ...
-        startSample + numToneSamples - 1;
-
-    dtmfSignal(startSample:endSample) = ...
-        toneSignal;
-
-    writeIndex = endSample + 1;
-
-    if keyIndex < numKeys
-
-        writeIndex = ...
-            writeIndex + numPauseSamples;
-
-    end
+    error( ...
+        "Unsupported input mode: %s", ...
+        inputMode ...
+    );
 
 end
 
-%% Time-Domain Visualisation
-
-sequenceTime = ...
-    (0:length(dtmfSignal)-1) / Fs;
+%% Plot Time-Domain Signal
 
 figure;
 
-plot(sequenceTime, dtmfSignal);
+plot( ...
+    signalTime, ...
+    dtmfSignal ...
+);
 
 xlabel("Time (s)");
 ylabel("Amplitude");
@@ -103,45 +85,51 @@ grid on;
 
 %% Audio Playback
 
-sound(dtmfSignal, Fs);
+if inputMode == "generated"
 
-%% ------------------------- AUTOMATIC SEGMENTATION -------------------------
+    sound(dtmfSignal, Fs);
 
-%% Calculate Short-Time Energy
+end
 
-signalPower = dtmfSignal .^ 2;
+%% Automatic Segmentation
 
-energyWindowSeconds = 0.02;
-
-energyWindowSamples = ...
-    round(energyWindowSeconds * Fs);
-
-shortTimeEnergy = ...
-    movmean(signalPower, energyWindowSamples);
+[ ...
+    detectedStartSamples, ...
+    detectedEndSamples, ...
+    shortTimeEnergy, ...
+    toneMask, ...
+    segmentDurationsSeconds ...
+] = segmentDtmfSignal( ...
+    dtmfSignal, ...
+    Fs, ...
+    energyWindowSeconds, ...
+    energyThreshold, ...
+    maximumGapSeconds, ...
+    minimumToneDurationSeconds ...
+);
 
 %% Plot Short-Time Energy
 
 figure;
 
-plot(sequenceTime, shortTimeEnergy);
+plot( ...
+    signalTime, ...
+    shortTimeEnergy ...
+);
 
 xlabel("Time (s)");
 ylabel("Short-Time Energy");
 title("Short-Time Energy of DTMF Signal");
 grid on;
 
-%% Detect Tone Regions
-
-energyThreshold = 0.05;
-
-toneMask = ...
-    shortTimeEnergy > energyThreshold;
-
 %% Plot Tone Detection Mask
 
 figure;
 
-plot(sequenceTime, toneMask);
+plot( ...
+    signalTime, ...
+    toneMask ...
+);
 
 xlabel("Time (s)");
 ylabel("Tone Detected");
@@ -151,97 +139,22 @@ ylim([-0.1 1.1]);
 
 grid on;
 
-%% Detect Tone Transitions
+%% Display Detected Segments
 
-toneTransitions = diff(toneMask);
+fprintf("\nDetected segments:\n");
 
-detectedStartSamples = ...
-    find(toneTransitions == 1) + 1;
+for segmentIndex = ...
+        1:length(detectedStartSamples)
 
-detectedEndSamples = ...
-    find(toneTransitions == -1);
-
-%% Handle Signal Boundaries
-
-if toneMask(1)
-
-    detectedStartSamples = ...
-        [1, detectedStartSamples];
+    fprintf( ...
+        "Segment %d: samples %d to %d, duration %.3f s\n", ...
+        segmentIndex, ...
+        detectedStartSamples(segmentIndex), ...
+        detectedEndSamples(segmentIndex), ...
+        segmentDurationsSeconds(segmentIndex) ...
+    );
 
 end
-
-if toneMask(end)
-
-    detectedEndSamples = ...
-        [detectedEndSamples, length(toneMask)];
-
-end
-
-
-
-%% Merge Segments Separated by Short Gaps
-maximumGapSeconds = 0.03;
-
-maximumGapSamples = ...
-    round(maximumGapSeconds * Fs);
-
-mergedStartSamples = [];
-mergedEndSamples = [];
-
-if ~isempty(detectedStartSamples)
-    % retain first segment
-    mergedStartSamples = ...
-        detectedStartSamples(1);
-    
-    mergedEndSamples = ...
-        detectedEndSamples(1);
-
-    % compare from the second segment
-    for segmentIndex = 2:length(detectedStartSamples)
-        gapSamples = ...
-            detectedStartSamples(segmentIndex) - ...
-            mergedEndSamples(end) -1;
-        if gapSamples <= maximumGapSamples
-            mergedEndSamples(end) = detectedEndSamples(segmentIndex);
-        else
-            mergedStartSamples = [mergedStartSamples, detectedStartSamples(segmentIndex)];
-            mergedEndSamples = [mergedEndSamples, detectedEndSamples(segmentIndex)];
-        end
-    end
-end
-
-detectedStartSamples = mergedStartSamples;
-detectedEndSamples = mergedEndSamples;
-
-
-
-%% Calculate Detected Segment Durations
-
-segmentLengthsSamples = ...
-    detectedEndSamples - ...
-    detectedStartSamples + 1;
-
-segmentDurationsSeconds = ...
-    segmentLengthsSamples / Fs;
-
-minimumToneDurationSeconds = 0.05;
-
-validSegmentMask = ...
-    segmentDurationsSeconds >= minimumToneDurationSeconds;
-
-detectedStartSamples = ...
-    detectedStartSamples(validSegmentMask);
-
-detectedEndSamples = ...
-    detectedEndSamples(validSegmentMask);
-
-segmentLengthsSamples = ...
-    detectedEndSamples - detectedStartSamples + 1;
-
-segmentDurationsSeconds = ...
-    segmentLengthsSamples / Fs;
-
-
 
 %% Visualise Detected Segment Boundaries
 
@@ -253,11 +166,15 @@ detectedEndTimes = ...
 
 figure;
 
-plot(sequenceTime, dtmfSignal);
+plot( ...
+    signalTime, ...
+    dtmfSignal ...
+);
 
 hold on;
 
-for segmentIndex = 1:length(detectedStartTimes)
+for segmentIndex = ...
+        1:length(detectedStartTimes)
 
     xline( ...
         detectedStartTimes(segmentIndex), ...
@@ -278,153 +195,45 @@ grid on;
 
 hold off;
 
-%% ------------------------------- DECODING -------------------------------
+%% Decode Detected Segments
 
-%% Prepare Decoding Results
+[ ...
+    detectedKeys, ...
+    detectedLowFrequenciesHz, ...
+    detectedHighFrequenciesHz, ...
+    finalFrequencyAxis, ...
+    finalSpectrum, ...
+    finalLowAmplitude, ...
+    finalHighAmplitude ...
+] = decodeDtmfSegments( ...
+    dtmfSignal, ...
+    detectedStartSamples, ...
+    detectedEndSamples, ...
+    Fs ...
+);
 
-numDetectedSegments = ...
-    length(detectedStartSamples);
-
-detectedKeys = ...
-    strings(1, numDetectedSegments);
-
-detectedLowFrequenciesHz = ...
-    zeros(1, numDetectedSegments);
-
-detectedHighFrequenciesHz = ...
-    zeros(1, numDetectedSegments);
-
-%% Decode Each Automatically Detected Segment
-
-for keyIndex = 1:numDetectedSegments
-
-    %% Extract Current Segment
-
-    startSample = ...
-        detectedStartSamples(keyIndex);
-
-    endSample = ...
-        detectedEndSamples(keyIndex);
-
-    toneSegment = ...
-        dtmfSignal(startSample:endSample);
-
-    %% Prepare Frequency-Domain Analysis
-
-    N = length(toneSegment);
-
-    halfN = floor(N/2) + 1;
-
-    frequencyAxis = ...
-        (0:halfN-1) * Fs / N;
-
-    %% Frequency-Domain Analysis
-
-    signalFFT = fft(toneSegment);
-
-    magnitudeSpectrum = ...
-        abs(signalFFT) / N;
-
-    singleSidedSpectrum = ...
-        magnitudeSpectrum(1:halfN);
-
-    singleSidedSpectrum(2:end-1) = ...
-        2 * singleSidedSpectrum(2:end-1);
-
-    %% Find Low DTMF Frequency Bins
-
-    lowFrequencyIndices = ...
-        zeros(size(lowFrequenciesHz));
-
-    for i = 1:length(lowFrequenciesHz)
-
-        targetFrequencyHz = ...
-            lowFrequenciesHz(i);
-
-        [~, closestIndex] = min( ...
-            abs(frequencyAxis - targetFrequencyHz) ...
-        );
-
-        lowFrequencyIndices(i) = ...
-            closestIndex;
-
-    end
-
-    %% Find High DTMF Frequency Bins
-
-    highFrequencyIndices = ...
-        zeros(size(highFrequenciesHz));
-
-    for i = 1:length(highFrequenciesHz)
-
-        targetFrequencyHz = ...
-            highFrequenciesHz(i);
-
-        [~, closestIndex] = min( ...
-            abs(frequencyAxis - targetFrequencyHz) ...
-        );
-
-        highFrequencyIndices(i) = ...
-            closestIndex;
-
-    end
-
-    %% Detect Low DTMF Frequency
-
-    lowFrequencyAmplitudes = ...
-        singleSidedSpectrum(lowFrequencyIndices);
-
-    [detectedLowAmplitude, detectedLowIndex] = ...
-        max(lowFrequencyAmplitudes);
-
-    detectedLowFrequencyHz = ...
-        lowFrequenciesHz(detectedLowIndex);
-
-    %% Detect High DTMF Frequency
-
-    highFrequencyAmplitudes = ...
-        singleSidedSpectrum(highFrequencyIndices);
-
-    [detectedHighAmplitude, detectedHighIndex] = ...
-        max(highFrequencyAmplitudes);
-
-    detectedHighFrequencyHz = ...
-        highFrequenciesHz(detectedHighIndex);
-
-    %% Decode DTMF Key
-
-    detectedKey = keypad( ...
-        detectedLowIndex, ...
-        detectedHighIndex ...
-    );
-
-    detectedKeys(keyIndex) = ...
-        detectedKey;
-
-    detectedLowFrequenciesHz(keyIndex) = ...
-        detectedLowFrequencyHz;
-
-    detectedHighFrequenciesHz(keyIndex) = ...
-        detectedHighFrequencyHz;
-
-end
-
-%% Combine Sequences
+%% Combine Decoded Sequence
 
 decodedSequence = ...
     join(detectedKeys, "");
 
-selectedSequence = ...
-    join(selectedKeys, "");
+
 
 %% Display Decoding Results
 
 fprintf("\n");
 
-fprintf( ...
-    "Selected sequence: %s\n", ...
-    selectedSequence ...
-);
+if inputMode == "generated"
+
+    selectedSequence = ...
+        join(selectedKeys, "");
+
+    fprintf( ...
+        "Selected sequence: %s\n", ...
+        selectedSequence ...
+    );
+
+end
 
 fprintf( ...
     "Decoded sequence:  %s\n", ...
@@ -432,6 +241,9 @@ fprintf( ...
 );
 
 fprintf("\n");
+
+numDetectedSegments = ...
+    length(detectedKeys);
 
 for keyIndex = 1:numDetectedSegments
 
@@ -447,46 +259,53 @@ end
 
 %% Validate Decoding
 
-if ...
-        numDetectedSegments == numKeys && ...
-        all(detectedKeys == selectedKeys)
+if inputMode == "generated"
 
-    fprintf( ...
-        "Result: all keys decoded correctly.\n" ...
-    );
+    numKeys = ...
+        length(selectedKeys);
 
-else
+    if ...
+            numDetectedSegments == numKeys && ...
+            all(detectedKeys == selectedKeys)
 
-    fprintf( ...
-        "Result: decoding error detected.\n" ...
-    );
+        fprintf( ...
+            "Result: all keys decoded correctly.\n" ...
+        );
+
+    else
+
+        fprintf( ...
+            "Result: decoding error detected.\n" ...
+        );
+
+    end
 
 end
 
-%% Plot Frequency Spectrum of Final Detected Segment
+%% Plot Frequency Spectrum of Final Segment
 
 if numDetectedSegments > 0
 
     figure;
 
     plot( ...
-        frequencyAxis, ...
-        singleSidedSpectrum ...
+        finalFrequencyAxis, ...
+        finalSpectrum ...
     );
 
     hold on;
 
     plot( ...
-        detectedLowFrequencyHz, ...
-        detectedLowAmplitude, ...
+        detectedLowFrequenciesHz(end), ...
+        finalLowAmplitude, ...
         "x", ...
         "MarkerSize", 10, ...
         "LineWidth", 2 ...
     );
 
     plot( ...
-        detectedHighFrequencyHz, ...
-        detectedHighAmplitude, ...
+        detectedHighFrequenciesHz(end), ...
+        finalHighAmplitude, ...
         "x", ...
         "MarkerSize", 10, ...
         "LineWidth", 2 ...
