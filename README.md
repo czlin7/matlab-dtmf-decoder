@@ -4,16 +4,17 @@ A MATLAB digital signal processing project for generating, analysing, and decodi
 
 ## Current Progress
 
-- DTMF keypad and frequency definitions
-- Single-key DTMF tone generation
-- Time-domain signal visualisation
-- FFT-based frequency-domain analysis
+- DTMF keypad and standard frequency definitions
+- Single-key DTMF tone generation and decoding
+- Multi-key DTMF sequence generation with inter-key pauses
+- Known-boundary segmentation of individual DTMF tones
+- FFT-based frequency-domain analysis for each segment
 - Detection of standard low- and high-frequency DTMF components
-- Automatic DTMF key decoding
-- Frequency-spectrum visualisation with detected frequency markers
+- Automatic multi-key sequence decoding and validation
+- Time-domain and frequency-spectrum visualisation
 
 ## Planned
 
-- Multi-digit DTMF signal generation and decoding
+- Automatic tone/silence segmentation from the signal
 - Noise robustness analysis
 - Improved frequency detection under noisy conditions
