@@ -1,20 +1,28 @@
 # MATLAB DTMF Decoder
 
-A MATLAB digital signal processing project for generating, analysing, and decoding Dual-Tone Multi-Frequency (DTMF) signals.
+A MATLAB digital signal processing project for generating, analysing, segmenting, and decoding Dual-Tone Multi-Frequency (DTMF) signals.
 
 ## Current Progress
 
-- DTMF keypad and standard frequency definitions
-- Single-key DTMF tone generation and decoding
-- Multi-key DTMF sequence generation with inter-key pauses
-- Known-boundary segmentation of individual DTMF tones
-- FFT-based frequency-domain analysis for each segment
-- Detection of standard low- and high-frequency DTMF components
-- Automatic multi-key sequence decoding and validation
-- Time-domain and frequency-spectrum visualisation
+* Standard DTMF keypad and frequency definitions
+* Single-key and multi-key DTMF signal generation
+* Configurable tone and pause durations
+* Time-domain signal visualisation
+* FFT-based frequency-domain analysis
+* Detection of standard low- and high-frequency DTMF components
+* Automatic DTMF key decoding
+* Multi-key DTMF sequence decoding
+* Short-time energy calculation for tone detection
+* Threshold-based tone and silence classification
+* Automatic DTMF segment boundary detection
+* Short-gap merging for fragmented tone regions
+* Minimum-duration filtering for invalid short segments
+* Automatic decoding of detected DTMF segments
+* Segment boundary and frequency-spectrum visualisation
+* Decoded sequence validation against the generated sequence
 
 ## Planned
 
-- Automatic tone/silence segmentation from the signal
-- Noise robustness analysis
-- Improved frequency detection under noisy conditions
+* Noise robustness analysis
+* Improved segmentation under noisy conditions
+* Improved frequency detection under noisy conditions
