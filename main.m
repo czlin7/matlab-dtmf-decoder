@@ -12,7 +12,7 @@ addpath("src");
 
 Fs = 8000;
 
-inputMode = "microphone";
+inputMode = "generated";
 
 %% Generated Signal Configuration
 
@@ -21,6 +21,8 @@ selectedKeys = ...
 
 toneDurationSeconds = 0.5;
 pauseDurationSeconds = 0.1;
+
+snrDb = 1;
 
 %% Microphone Configuration
 
@@ -64,6 +66,46 @@ else
     error( ...
         "Unsupported input mode: %s", ...
         inputMode ...
+    );
+
+end
+
+%% Add Controlled Noise
+
+if inputMode == "generated"
+
+    signalPower = ...
+        mean(dtmfSignal .^ 2);
+
+    snrLinear = ...
+        10 ^ (snrDb / 10);
+
+    noisePower = ...
+        signalPower / snrLinear;
+
+    noise = ...
+        sqrt(noisePower) * ...
+        randn(size(dtmfSignal));
+
+    measuredNoisePower = ...
+        mean(noise .^ 2);
+
+    measuredSnrDb = ...
+        10 * log10( ...
+            signalPower / measuredNoisePower ...
+        );
+
+    dtmfSignal = ...
+        dtmfSignal + noise;
+
+    fprintf( ...
+        "\nTarget SNR: %.2f dB\n", ...
+        snrDb ...
+    );
+
+    fprintf( ...
+        "Measured SNR: %.2f dB\n", ...
+        measuredSnrDb ...
     );
 
 end
@@ -240,8 +282,6 @@ hold off;
 
 decodedSequence = ...
     join(detectedKeys, "");
-
-
 
 %% Display Decoding Results
 
