@@ -12,7 +12,7 @@ addpath("src");
 
 Fs = 8000;
 
-inputMode = "generated";
+inputMode = "microphone";
 
 %% Generated Signal Configuration
 
@@ -26,16 +26,16 @@ snrDb = 1;
 
 %% Microphone Configuration
 
-recordingDurationSeconds = 5;
+recordingDurationSeconds = 10;
 
 computerAudioInputID = 3; % Audio input ID depends on the device.
 
 %% Segmentation Configuration
 
-energyWindowSeconds = 0.02;
+energyWindowSeconds = 0.01;
 
 maximumGapSeconds = 0.03;
-minimumToneDurationSeconds = 0.05;
+minimumToneDurationSeconds = 0.03;
 
 %% Acquire DTMF Signal
 

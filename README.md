@@ -1,6 +1,6 @@
 # MATLAB DTMF Decoder
 
-A MATLAB digital signal processing project for generating, recording, segmenting, and decoding Dual-Tone Multi-Frequency (DTMF) signals.
+A MATLAB digital signal processing project for generating, recording, segmenting, validating, and decoding Dual-Tone Multi-Frequency (DTMF) signals.
 
 ## Features
 
@@ -10,16 +10,33 @@ A MATLAB digital signal processing project for generating, recording, segmenting
 - Generated and microphone input modes
 - Time-domain signal visualisation
 - Short-time energy calculation
-- Adaptive noise-aware tone segmentation
-- Automatic tone and silence detection
+- Noise-aware adaptive tone detection
+- Hysteresis-based tone segmentation for improved handling of amplitude decay
 - Short-gap merging and minimum-duration filtering
 - FFT-based frequency-domain analysis
 - Detection of standard low- and high-frequency DTMF components
+- Spectral dominance validation for rejecting non-DTMF acoustic events
 - Automatic DTMF key decoding
 - Multi-key sequence decoding
 - Segment-boundary and frequency-spectrum visualisation
 - Controlled additive white Gaussian noise (AWGN) simulation
 - Reproducible Monte Carlo noise-robustness evaluation
+
+## Detection Pipeline
+
+The decoder processes microphone or generated audio through several stages:
+
+1. Acquire the audio signal.
+2. Calculate short-time signal energy.
+3. Detect candidate tone regions using adaptive hysteresis thresholds.
+4. Merge brief interruptions within candidate regions.
+5. Reject candidate segments that are too short.
+6. Perform FFT-based spectral analysis on each candidate.
+7. Measure the dominant standard DTMF low- and high-frequency components.
+8. Reject candidates without sufficiently dominant DTMF frequency components.
+9. Decode validated frequency pairs into keypad symbols.
+
+Separating candidate segmentation from spectral validation allows the detector to remain sensitive to weak real-world tones while rejecting many transient noises and other non-DTMF sounds.
 
 ## Noise Robustness
 
@@ -57,10 +74,27 @@ These results apply specifically to the current synthetic AWGN benchmark configu
 
 ## Real Audio Testing
 
-Microphone decoding has also been tested using:
+Microphone decoding has been tested using:
 
 - virtual DTMF dial-pad audio
 - physical phone dial tones played into the computer microphone
+- different received signal amplitudes
+- naturally decaying phone keypad tones
+- non-DTMF transient sounds occurring during recording
+
+The microphone path uses sensitive acoustic segmentation followed by frequency-domain DTMF validation. This allows false-positive acoustic segments to be rejected before constructing the final decoded sequence.
+
+For example, a recording may contain seven detected acoustic candidates while only six satisfy the DTMF spectral criteria and contribute to the decoded sequence.
+
+## Current Limitations
+
+Real microphone decoding is still less reliable when:
+
+- DTMF tones have very short duration
+- successive keys have very short spacing
+- acoustic conditions significantly distort the received tones
+
+Improving short-duration and closely spaced DTMF recognition is the next robustness stage.
 
 ## Project Structure
 
