@@ -1,11 +1,5 @@
-# MATLAB generated files
+debugRecording.wav
 *.asv
-*.autosave
-
-# MATLAB preferences / project metadata
-slprj/
-codegen/
-
-# OS files
+*.m~
 .DS_Store
 Thumbs.db

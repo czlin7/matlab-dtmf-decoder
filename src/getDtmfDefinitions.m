@@ -1,7 +1,5 @@
-function [lowFrequenciesHz, highFrequenciesHz, keypad] = ...
-    getDtmfDefinitions()
+function [lowFrequenciesHz, highFrequenciesHz, keypad] = getDtmfDefinitions()
 
-    % Standardization: ITU-T Recommendation Q.23
     lowFrequenciesHz = ...
         [697, 770, 852, 941];
 
