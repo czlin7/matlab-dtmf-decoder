@@ -46,7 +46,13 @@ expectedSequence = ...
 
 %% Run Monte Carlo Evaluation
 
-for snrDb = snrValuesDb
+successRates = ...
+    zeros(size(snrValuesDb));
+
+for snrIndex = 1:length(snrValuesDb)
+
+    snrDb = ...
+        snrValuesDb(snrIndex);
 
     numCorrect = 0;
 
@@ -110,6 +116,9 @@ for snrDb = snrValuesDb
 
     end
 
+    successRates(snrIndex) = ...
+        100 * numCorrect / numTrials;
+
     fprintf( ...
         "SNR %6.2f dB: %3d/%3d correct (%5.1f%%)\n", ...
         snrDb, ...
@@ -119,3 +128,22 @@ for snrDb = snrValuesDb
     );
 
 end
+
+%% Plot Noise Robustness
+
+figure;
+
+plot( ...
+    snrValuesDb, ...
+    successRates, ...
+    "-o", ...
+    "LineWidth", 1.5 ...
+);
+
+xlabel("SNR (dB)");
+ylabel("Successful Decodes (%)");
+title("DTMF Decoding Robustness Under AWGN");
+
+ylim([0 105]);
+
+grid on;

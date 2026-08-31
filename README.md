@@ -2,7 +2,21 @@
 
 A MATLAB implementation of a **Dual-Tone Multi-Frequency (DTMF) receiver** with synthetic signal generation, microphone acquisition, frame-based frequency analysis, temporal decoding, and controlled noise evaluation.
 
-The decoder supports the standard 16-key DTMF keypad and is designed to work with both generated signals and real acoustic input captured through a computer microphone.
+The decoder supports the standard 16-key DTMF keypad and processes both generated signals and real acoustic input captured through a computer microphone.
+
+## Example Decode
+
+The example below shows frame-energy detection for the generated sequence `1*048596` with additive white Gaussian noise at 20 dB SNR.
+
+![DTMF frame-energy detection](assets/decoder-example.png)
+
+```text
+Target SNR: 20.00 dB
+Measured SNR: 20.09 dB
+Selected sequence: 1*048596
+Decoded sequence:  1*048596
+Result: all keys decoded correctly.
+```
 
 ## Features
 
@@ -19,18 +33,18 @@ The decoder supports the standard 16-key DTMF keypad and is designed to work wit
 - Multi-digit sequence decoding
 - Controlled additive white Gaussian noise (AWGN) injection
 - Monte Carlo noise-robustness evaluation
-- Automatic saving of microphone recordings for debugging and replay
+- Automatic saving of microphone recordings for debugging and later analysis
 
 ## DTMF Frequency Map
 
 Each DTMF symbol is represented by one low-frequency tone and one high-frequency tone.
 
-|       | 1209 Hz | 1336 Hz | 1477 Hz | 1633 Hz |
-|------:|:-------:|:-------:|:-------:|:-------:|
-| 697 Hz | 1 | 2 | 3 | A |
-| 770 Hz | 4 | 5 | 6 | B |
-| 852 Hz | 7 | 8 | 9 | C |
-| 941 Hz | * | 0 | # | D |
+|        | 1209 Hz | 1336 Hz | 1477 Hz | 1633 Hz |
+| ------: | :-----: | :-----: | :-----: | :-----: |
+| 697 Hz  |    1    |    2    |    3    |    A    |
+| 770 Hz  |    4    |    5    |    6    |    B    |
+| 852 Hz  |    7    |    8    |    9    |    C    |
+| 941 Hz  |    *    |    0    |    #    |    D    |
 
 ## Detection Pipeline
 
@@ -70,18 +84,21 @@ This separation improves tolerance to weak acoustic tones while reducing duplica
 
 ```text
 matlab-dtmf-decoder/
-├── main.m
+├── assets/
+│   ├── decoder-example.png
+│   └── noise-robustness.png
+├── src/
+│   ├── calculateGoertzelPower.m
+│   ├── classifyDtmfFrame.m
+│   ├── decodeDtmfFrameSequence.m
+│   ├── detectDtmfFrames.m
+│   ├── generateDtmfSequence.m
+│   ├── getDtmfDefinitions.m
+│   └── recordDtmfAudio.m
 ├── evaluateNoiseRobustness.m
+├── main.m
 ├── README.md
-├── .gitignore
-└── src/
-    ├── calculateGoertzelPower.m
-    ├── classifyDtmfFrame.m
-    ├── decodeDtmfFrameSequence.m
-    ├── detectDtmfFrames.m
-    ├── generateDtmfSequence.m
-    ├── getDtmfDefinitions.m
-    └── recordDtmfAudio.m
+└── .gitignore
 ```
 
 ## Requirements
@@ -89,7 +106,7 @@ matlab-dtmf-decoder/
 - MATLAB
 - Audio input device for microphone mode
 
-The decoder uses standard MATLAB numerical and audio functionality.
+The implementation uses standard MATLAB numerical and audio functionality.
 
 ## Running the Decoder
 
@@ -98,30 +115,6 @@ Open the repository in MATLAB and run:
 ```matlab
 main
 ```
-
-### Microphone Input
-
-Set:
-
-```matlab
-inputMode = "microphone";
-```
-
-Configure the audio input device:
-
-```matlab
-computerAudioInputID = 3;
-```
-
-The device ID depends on the system.
-
-The microphone path records for the configured duration and automatically writes the captured signal to:
-
-```text
-debugRecording.wav
-```
-
-This makes failed or difficult recordings reproducible without having to re-enter the same DTMF sequence.
 
 ### Generated Input
 
@@ -147,8 +140,32 @@ pauseDurationSeconds = 0.1;
 Controlled Gaussian noise can be added using:
 
 ```matlab
-snrDb = 10;
+snrDb = 20;
 ```
+
+### Microphone Input
+
+Set:
+
+```matlab
+inputMode = "microphone";
+```
+
+Configure the audio input device:
+
+```matlab
+computerAudioInputID = 3;
+```
+
+The device ID depends on the system.
+
+The microphone path records for the configured duration and writes the captured signal to:
+
+```text
+debugRecording.wav
+```
+
+This preserves difficult recordings for later inspection and analysis.
 
 ## Receiver Configuration
 
@@ -163,7 +180,7 @@ frameHopSeconds = 0.005;
 
 The 25 ms frame provides short-time frequency information, while the 5 ms hop gives substantial overlap between adjacent frames.
 
-The detector first estimates the background signal level from low-energy frames, then only performs full spectral analysis on frames with sufficient energy.
+The detector estimates the background signal level from low-energy frames and performs spectral analysis only on frames with sufficient energy.
 
 ## Frame-Level Frequency Analysis
 
@@ -204,15 +221,23 @@ Run:
 evaluateNoiseRobustness
 ```
 
-The evaluation script:
+The evaluation script uses the full 16-symbol DTMF sequence and a fixed random seed. For each tested SNR level, it:
 
-1. generates a known DTMF sequence;
-2. adds controlled AWGN at a specified SNR;
+1. generates the reference DTMF sequence;
+2. adds controlled AWGN;
 3. decodes the noisy signal;
-4. repeats the process over multiple Monte Carlo trials;
+4. repeats the process over 100 Monte Carlo trials;
 5. reports complete-sequence decoding accuracy.
 
 This provides a repeatable measure of decoder behaviour under controlled noise conditions.
+
+### Robustness Result
+
+In the current 100-trial evaluation, the decoder maintained **99–100% complete-sequence accuracy from 5 dB through -2 dB**, before performance degraded sharply at lower SNRs.
+
+![DTMF decoding robustness under AWGN](assets/noise-robustness.png)
+
+These results describe the current synthetic AWGN benchmark and are not intended as a universal real-world performance guarantee.
 
 ## Real-Audio Testing
 
@@ -229,7 +254,7 @@ Real recordings are more difficult than generated signals because the received w
 - environmental noise;
 - tone decay.
 
-The receiver therefore combines spectral evidence with temporal validation rather than relying on a single FFT peak or a single energy threshold.
+The receiver therefore combines frequency-domain evidence with temporal validation rather than relying on a single-frame spectral decision or a single energy threshold.
 
 ## Engineering Design
 
@@ -237,13 +262,13 @@ The implementation is divided into independent processing stages:
 
 - `generateDtmfSequence` creates controlled DTMF signals.
 - `recordDtmfAudio` handles microphone acquisition.
-- `calculateGoertzelPower` measures energy at a target frequency.
+- `calculateGoertzelPower` measures signal power at a target frequency.
 - `classifyDtmfFrame` converts one frame into DTMF frequency evidence and a quality score.
-- `detectDtmfFrames` performs short-time analysis and background-energy gating.
+- `detectDtmfFrames` performs short-time analysis and adaptive frame-energy gating.
 - `decodeDtmfFrameSequence` converts frame-level evidence into a stable multi-digit sequence.
 - `getDtmfDefinitions` provides the standard frequency groups and keypad mapping.
 
-Keeping acquisition, spectral analysis, frame detection, and temporal decoding separate makes the receiver easier to test, analyse, and modify.
+Keeping acquisition, frequency analysis, frame detection, and temporal decoding separate makes the receiver easier to analyse and modify while keeping each processing stage focused on a single responsibility.
 
 ## Current Limitations
 
@@ -256,13 +281,3 @@ Acoustic decoding can still degrade when:
 - strong non-DTMF acoustic content overlaps the DTMF frequency range.
 
 The controlled generated-signal path remains useful for separating algorithmic behaviour from microphone and acoustic-channel effects.
-
-## Possible Extensions
-
-- Recorded-audio regression test set
-- Automated false-positive evaluation with speech and environmental sounds
-- Frequency-tolerance validation around nominal DTMF frequencies
-- Adaptive timing thresholds based on detected key duration
-- Comparison between Goertzel and FFT-based detectors
-- File-input replay mode for recorded WAV signals
-- Formal benchmarking against telephony receiver specifications
